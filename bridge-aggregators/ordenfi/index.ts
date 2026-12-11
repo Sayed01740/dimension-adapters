@@ -17,6 +17,7 @@ const fetch = async (options: FetchOptions): Promise<FetchResultVolume> => {
   const logs = await options.getLogs({
     target: ORDENFI_ROUTER_ARC,
     eventAbi: ORDENFI_ACTION_EVENT,
+    maxBlockRange: 5000,
   });
 
   for (const log of logs) {
@@ -40,10 +41,8 @@ const adapter: SimpleAdapter = {
   chains: [CHAIN.ARC],
   start: "2026-12-05",
   fetch,
-  meta: {
-    methodology: {
-      BridgeVolume: "Total cross-chain USDC bridge volume routed through OrdenFiRouter on Arc Mainnet via Circle CCTP v2 (OrdenFiAction BRIDGE_CCTP events).",
-    },
+  methodology: {
+    BridgeVolume: "Total cross-chain USDC bridge volume routed through OrdenFiRouter on Arc Mainnet via Circle CCTP v2 (OrdenFiAction BRIDGE_CCTP events).",
   },
 };
 
