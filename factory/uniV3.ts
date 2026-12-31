@@ -1,5 +1,5 @@
 import { CHAIN } from "../helpers/chains";
-import { getUniV3LogAdapter, UniGetRevenueRatioProps, uniV3Exports } from "../helpers/uniswap";
+import { getPoolsFromSwapLogs, getUniV3LogAdapter, UniGetRevenueRatioProps, uniV3Exports } from "../helpers/uniswap";
 import { createFactoryExports } from "./registry";
 import { FetchOptions } from "../adapters/types";
 import { getLogsSplitAtCap } from "../helpers/logs";
@@ -194,6 +194,10 @@ const theoremCustomLogic = async ({ pairObject, dailyVolume, filteredPairs, fetc
 }
 
 const configs: Record<string, Record<string, any>> = {
+  "blotswap-v3": {
+    // Factory: https://blot.wtf/docs/contracts
+    [CHAIN.INK]: { factory: '0x8FAacd578f247650dB8e8d6dEa8D4Cf0EEee5277', start: '2026-03-27', userFeesRatio: 1, protocolRevenueRatio: 0, dynamicProtocolFees: true, getRevenueRatio: slot0AverageRevenueRatio },
+  },
   "theorem": {
     // https://app.theorem.markets/markets, Algebra Integral fork (factory Pool event, 7-field Swap event). Factory deployed at block 24924425.
     [CHAIN.ETHEREUM]: { factory: '0xd265f57c36AC60d3F7931eC5c7396966F0C246A7', start: '2026-04-20', isAlgebraV3: true, poolCreatedEvent: algebraV3PoolCreatedEvent, swapEvent: algebraV2SwapEvent, customLogic: theoremCustomLogic },
@@ -671,7 +675,7 @@ const configs: Record<string, Record<string, any>> = {
     },
   },
   "sailfish": {
-    [CHAIN.EDU_CHAIN]: {factory: '0x963A7f4eB46967A9fd3dFbabD354fC294FA2BF5C', userFeesRatio: 1, revenueRatio: 0.5, protocolRevenueRatio: 0.5}
+    [CHAIN.EDU_CHAIN]: {factory: '0x963A7f4eB46967A9fd3dFbabD354fC294FA2BF5C', userFeesRatio: 1, revenueRatio: 0.5, protocolRevenueRatio: 0.5, deadFrom: '2026-12-23'}, // EDU Chain sunset, RPC disabled
   },
   "stableswap-xyz-v3": {
     [CHAIN.STABLE]: { factory: "0x88F0a512eF09175D456bc9547f914f48C013E4aA", extraKey: "v3", revenueRatio: 0, }
@@ -872,6 +876,14 @@ const theoremMethodology = {
 }
 
 const methodologyMap: Record<string, any> = {
+  "blotswap-v3": {
+    Volume: "Swap volume of BlotSwap V3 pools on Ink, counted on one side of each swap.",
+    Fees: "Swap fees paid by traders, at each pool's fee tier.",
+    UserFees: "Swap fees paid by traders, at each pool's fee tier.",
+    Revenue: "The share of swap fees BlotSwap keeps, on pools where its protocol fee is turned on.",
+    ProtocolRevenue: "The share of swap fees BlotSwap keeps, on pools where its protocol fee is turned on.",
+    SupplySideRevenue: "The rest of the swap fees, earned by liquidity providers.",
+  },
   "electroswap-v3": {
     Volume: "Swap volume on ElectroSwap V3 pools on Electroneum that hold a major asset.",
     Fees: "Swap fees paid by traders, at each pool's fee tier.",
@@ -1373,18 +1385,11 @@ protocols['9mm'].breakdownMethodology = {
   HoldersRevenue: { 'Tokenholder fees': 'The other half of the kept share, passed on to token holders.' },
   SupplySideRevenue: { 'LP fees': 'Swap fee left after the protocol share, kept by the liquidity providers.' },
 }
-// the shared PoolCreated cache for this factory only holds pools created from 2026-10-06, so read the factory's own logs
+// the shared PoolCreated cache for this factory only holds pools created from 2026-10-06, so take the pools from the window's swaps
 protocols['9mm'].adapter[CHAIN.PULSECHAIN].fetch = async (options: FetchOptions) => {
   const config = configs['9mm'][CHAIN.PULSECHAIN]
-  const firstPoolBlock = 18947040 // first PoolCreated, 2023-11-28
-  const poolLogs = await options.getLogs({
-    target: config.factory, fromBlock: firstPoolBlock, toBlock: await options.getToBlock(),
-    eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)',
-    onlyArgs: false, cacheInCloud: true, maxBlockRange: 500_000, // one request over the whole range comes back short on some pulse nodes
-  })
-  // a node without old history answers with recent logs only: refuse a pool list without the first pool
-  if (!poolLogs.some(log => log.blockNumber === firstPoolBlock)) throw new Error('9mm: pulse PoolCreated logs incomplete, first pool missing')
-  return getUniV3LogAdapter({ ...config, factory: undefined, pools: poolLogs.map(log => log.args.pool) })(options)
+  const pools = await getPoolsFromSwapLogs(options, config.factory, config.swapEvent)
+  return getUniV3LogAdapter({ ...config, factory: undefined, pools })(options)
 }
 
 feesProtocols['cleopatra-exchange'].breakdownMethodology = {
@@ -1555,6 +1560,15 @@ protocols['theorem'].breakdownMethodology = {
   },
 }
 protocols['theorem'].skipBreakdownValidation = false
+
+protocols['blotswap-v3'].breakdownMethodology = {
+  Fees: { 'Token Swap Fees': methodologyMap['blotswap-v3'].Fees },
+  UserFees: { 'Trading fees': methodologyMap['blotswap-v3'].UserFees },
+  Revenue: { 'Protocol fees': methodologyMap['blotswap-v3'].Revenue },
+  ProtocolRevenue: { 'Protocol fees': methodologyMap['blotswap-v3'].ProtocolRevenue },
+  SupplySideRevenue: { 'LP fees': methodologyMap['blotswap-v3'].SupplySideRevenue },
+}
+protocols['blotswap-v3'].skipBreakdownValidation = false
 
 export const { protocolList, getAdapter } = createFactoryExports(protocols)
 export const fees = createFactoryExports(feesProtocols)

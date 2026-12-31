@@ -459,6 +459,7 @@ interface Log {
   amountOut: string;
   blockNumber: number;
   logIndex: number;
+  countOutputSide: boolean;
 }
 
 // A sender/recipient pair repeating near-identical losing round trips in one window is wash trading, not routed volume.
@@ -531,14 +532,15 @@ const fetch: FetchV2 = async ({ getLogs, createBalances, chain }): Promise<Fetch
 
   let logs: Array<Log> = [];
 
-  async function addRouteLogs(target: string | undefined, eventAbi: string) {
+  async function addRouteLogs(target: string | undefined, eventAbi: string, countOutputSide = false) {
     if (!target) return
     const routeLogs = await getLogs({ target, eventAbi, onlyArgs: false })
-    logs = logs.concat(routeLogs.map((log: any) => ({ ...log, ...log.args })))
+    logs = logs.concat(routeLogs.map((log: any) => ({ ...log, ...log.args, countOutputSide })))
   }
 
-  await addRouteLogs(RP4_ADDRESS[chain], ROUTE_RP45_EVENT)
-  await addRouteLogs(RP5_ADDRESS[chain], ROUTE_RP45_EVENT)
+  // RP4/RP5 amountIn can be in an intermediate token's units instead of tokenIn's; amountOut is always in tokenOut units
+  await addRouteLogs(RP4_ADDRESS[chain], ROUTE_RP45_EVENT, true)
+  await addRouteLogs(RP5_ADDRESS[chain], ROUTE_RP45_EVENT, true)
   await addRouteLogs(RP6_ADDRESS[chain], ROUTE_RP6_EVENT)
   await addRouteLogs(RP7_ADDRESS[chain], ROUTE_RP7_EVENT)
   await addRouteLogs(RP8_ADDRESS[chain], ROUTE_RP7_EVENT)
@@ -565,12 +567,14 @@ const fetch: FetchV2 = async ({ getLogs, createBalances, chain }): Promise<Fetch
 
   const washTraders = findWashTraders(logs)
   for (const log of logs) {
-    if (Number(log.amountIn) < 0) continue;
+    const token = log.countOutputSide ? log.tokenOut : log.tokenIn
+    const amount = log.countOutputSide ? log.amountOut : log.amountIn
+    if (Number(amount) < 0) continue;
     if (washTraders.has(traderKey(log))) continue;
-    if (log.tokenIn.toLowerCase() === ADDRESSES.GAS_TOKEN_2.toLowerCase())
-      dailyVolume.addGasToken(log.amountIn)
+    if (token.toLowerCase() === ADDRESSES.GAS_TOKEN_2.toLowerCase())
+      dailyVolume.addGasToken(amount)
     else {
-      dailyVolume.add(log.tokenIn, log.amountIn)
+      dailyVolume.add(token, amount)
     }
   }
 

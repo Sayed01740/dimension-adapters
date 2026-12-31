@@ -5,6 +5,7 @@ import { createFactoryExports } from "./registry";
 type ChainConfig = {
   comptroller: string;
   start?: string;
+  deadFrom?: string;
 };
 
 type Config = {
@@ -25,7 +26,8 @@ const configs: Record<string, Config> = {
   },
   "benqi-lending": {
     chains: { [CHAIN.AVAX]: { comptroller: "0x486Af39519B4Dc9a7fCcd318217352830E8AD9b4", start: '2021-08-18' } },
-    options: { holdersRevenueRatio: 0, protocolRevenueRatio: 1 },
+    // liquidations checked on-chain: the borrower loses 10%, and 3% of the seized collateral goes to reserves
+    options: { holdersRevenueRatio: 0, protocolRevenueRatio: 1, liquidationFees: true },
   },
   "canto-lending": {
     chains: { [CHAIN.CANTO]: { comptroller: "0x5E23dC409Fc2F832f83CEc191E245A191a4bCc5C", start: '2022-08-18' } },
@@ -82,7 +84,8 @@ const configs: Record<string, Config> = {
   },
   "fluxfinance": {
     chains: { [CHAIN.ETHEREUM]: { comptroller: "0x95Af143a021DF745bc78e845b54591C53a8B3A51", start: '2023-02-02' } },
-    options: { protocolRevenueRatio: 1 },
+    // markets are often idle, so AccrueInterest logs book interest late; read exchange rates instead
+    options: { useExchangeRate: true, protocolRevenueRatio: 1 },
   },
   "hover": {
     chains: { [CHAIN.KAVA]: { comptroller: "0x3A4Ec955a18eF6eB33025599505E7d404a4d59eC", start: '2023-11-24' } },
@@ -113,7 +116,8 @@ const configs: Record<string, Config> = {
   },
   "sumer": {
     chains: {
-      [CHAIN.METER]: { comptroller: "0xcB4cdDA50C1B6B0E33F544c98420722093B7Aa88", start: '2023-11-13' },
+      // Meter chain halted after a hack in Sep 2026; RPCs down
+      [CHAIN.METER]: { comptroller: "0xcB4cdDA50C1B6B0E33F544c98420722093B7Aa88", start: '2023-11-13', deadFrom: '2026-09-24' },
       [CHAIN.BASE]: { comptroller: "0x611375907733D9576907E125Fb29704712F0BAfA", start: '2024-01-09' },
       [CHAIN.ARBITRUM]: { comptroller: "0xBfb69860C91A22A2287df1Ff3Cdf0476c5aab24A", start: '2023-12-04' },
       [CHAIN.ETHEREUM]: { comptroller: "0x60A4570bE892fb41280eDFE9DB75e1a62C70456F", start: '2024-07-07' },
@@ -204,19 +208,21 @@ const feesProtocols: Record<string, any> = {};
 for (const [name, { chains, options, deadFrom }] of Object.entries(configs)) {
   const comptrollers: Record<string, string> = {};
   const starts: Record<string, string> = {};
-  for (const [chain, { comptroller, start }] of Object.entries(chains)) {
+  const deadFroms: Record<string, string> = {};
+  for (const [chain, { comptroller, start, deadFrom: chainDeadFrom }] of Object.entries(chains)) {
     comptrollers[chain] = comptroller;
     if (start) starts[chain] = start;
+    if (chainDeadFrom) deadFroms[chain] = chainDeadFrom;
   }
   // per-chain start dates from `chains` unless the options already carry a start
-  feesProtocols[name] = compoundV2Export(comptrollers, { ...options, start: options?.start ?? starts });
+  feesProtocols[name] = compoundV2Export(comptrollers, { ...options, start: options?.start ?? starts, deadFrom: deadFroms });
   if (deadFrom) feesProtocols[name].deadFrom = deadFrom;
 }
 
 export const { protocolList, getAdapter } = createFactoryExports(feesProtocols);
 
 // Liquidations
-type LiquidationConfig = Record<string, { comptroller: string; start?: string }>;
+type LiquidationConfig = Record<string, { comptroller: string; start?: string; deadFrom?: string }>;
 
 const liquidationConfigs: Record<string, LiquidationConfig> = {
   "compound-v2": {
@@ -227,8 +233,8 @@ const liquidationConfigs: Record<string, LiquidationConfig> = {
 for (const [name, { chains, skipLiquidations }] of Object.entries(configs)) {
   if (skipLiquidations) continue;
   const config: LiquidationConfig = {};
-  for (const [chain, { comptroller, start }] of Object.entries(chains)) {
-    config[chain] = { comptroller, start };
+  for (const [chain, { comptroller, start, deadFrom }] of Object.entries(chains)) {
+    config[chain] = { comptroller, start, deadFrom };
   }
   if (Object.keys(config).length > 0) {
     liquidationConfigs[name] = config;

@@ -235,6 +235,7 @@ const configs: Record<string, CuratorConfig> = {
     vaults: {
       [CHAIN.BASE]: {
         morphoVaultOwners: ['0xbCC5C59E64B0Ff3a3Ee5eAb74BE7c787A0a438F1'],
+        morphoVaultV2Owners: ['0xbCC5C59E64B0Ff3a3Ee5eAb74BE7c787A0a438F1'],
       },
     },
   },
@@ -370,6 +371,7 @@ const configs: Record<string, CuratorConfig> = {
     vaults: {
       [CHAIN.TAC]: {
         eulerVaultOwners: ['0x28D55817f358F7BE7505C918DaeCaA86366403f5', '0xb47a3b5ae494a20c69ff0486573ced665750dbc1', '0xB2b9a27a6160Bf9ffbD1a8d245f5de75541b1DDD'],
+        deadFrom: '2026-12-21', // TAC chain halted at block 30689463 (2026-12-21 11:21 UTC), all RPCs down
       },
     },
   },
@@ -1147,6 +1149,16 @@ const configs: Record<string, CuratorConfig> = {
           '0xbEEFf8a9057E146E38a1853bdf2c5528184F2Ad4', // Steakhouse USDC
         ],
         start: '2026-10-30', // first vault deployment (0xBeeFf2E2)
+      },
+      [CHAIN.AVAX]: {
+        // also in fees/upshift; doublecounted is listing-wide, so it is not set for this one vault
+        upshiftVaults: [{
+          vault: '0x6AaB14C53980B9aA1Ce632a7e46a6E5E62e60f55', // Ethena USD+ Avalanche, strategist Steakhouse Financial on api.upshift.finance
+          start: '2026-08-25',
+          // its only fee collector, 0xbe39ab76, is not a Steakhouse wallet
+          curatorRecipients: [],
+        }],
+        start: '2026-08-25', // vault deployed at block 93588064 (2026-08-24 16:45 UTC)
       },
       [CHAIN.SOLANA]: {
         // Kamino kvaults whose vaultAdminAuthority is 9ceRgz579BcfWogs3RE11FKNQaWW7Lmtnev3MXspxUjF, the admin the

@@ -110,7 +110,7 @@ const protocols = {
   'pacifica': normalizedVolumeAdapter('pacifica', CHAIN.OFF_CHAIN, '2026-01-20', 2),
   'extended': normalizedVolumeAdapter('extended', CHAIN.STARKNET, '2026-01-20'),
   'nado': normalizedVolumeAdapter('nado', CHAIN.INK, '2026-01-20'),
-  'standx': normalizedVolumeAdapter('standx', CHAIN.STANDX, '2026-01-20'),
+  'standx': { ...normalizedVolumeAdapter('standx', CHAIN.STANDX, '2026-01-20'), deadFrom: '2026-12-20' }, // shutting down, last trades 2026-12-19
   'evedex': normalizedVolumeAdapter('evedex', CHAIN.EVENTUM, '2026-03-30'),
   'antarctic': normalizedVolumeAdapter('antarctic', CHAIN.OFF_CHAIN, '2026-03-06'),
   'risex': normalizedVolumeAdapter('risex', CHAIN.RISE, '2026-05-25', 2),
@@ -126,7 +126,7 @@ const protocols = {
   'katana-perps': normalizedVolumeAdapter('katana', CHAIN.KATANA, '2026-01-15', 2),
   'hibachi': normalizedVolumeAdapter('hibachi', CHAIN.ARBITRUM, '2026-07-22', 2),
   'injective': normalizedVolumeAdapter('injective', CHAIN.INJECTIVE, '2026-06-22'),
-  'perpl': normalizedVolumeAdapter('perpl', CHAIN.MONAD, '2026-06-22', 2),
+  'perpl': { ...normalizedVolumeAdapter('perpl', CHAIN.MONAD, '2026-06-22', 2), deadFrom: '2026-12-18' }, // shut down, last trades 2026-12-17
   'derive': normalizedVolumeAdapter('derive', CHAIN.LYRA, '2026-07-22'),
   'gum': normalizedVolumeAdapter('gum', CHAIN.JUPNET, '2026-07-01'),
   // keys and chains below match each venue's dexs adapter, start = first day of markets API history

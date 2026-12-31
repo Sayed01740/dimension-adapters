@@ -1,6 +1,7 @@
 import ADDRESSES from '../../helpers/coreAssets.json'
 import { Adapter, FetchOptions } from "../../adapters/types";
 import { CHAIN } from "../../helpers/chains";
+import { queryClickhouse } from "../../helpers/indexer";
 import { httpGet } from "../../utils/fetchURL";
 import BigNumber from "bignumber.js";
 
@@ -29,10 +30,49 @@ const ETHEREUM_BUYBACK_TOKENS = new Set([
   '0x6440f144b7e50d6a8439336510312d2f54beb01d', // BOLD
 ])
 
+const CORE = '0x00000000000014aa86c5d3c41765bb24e11bd701'
+
+// Swaps the API counts as volume but that only move flash-loaned tokens in and out of a pool in one transaction.
+const EXCLUDED_ETHEREUM_SWAPS = [
+  {
+    // takes the ~$25k USDC out of the zero-fee ETH/USDC oracle pool with thousands of flash-loaned ETH, then swaps back
+    start: '2026-12-28',
+    swapper: '0x9fc77f4251840037858a78fc29cd0a79d062d438',
+    poolId: '0x40f28acb8adc041aa51c8db8f21a9ccac0ee359075b01e1b432c238bb4e6c7eb',
+    token0: ADDRESSES.null,
+    token1: ADDRESSES.ethereum.USDC,
+  },
+]
+
 function toAddress(numberString: string, chain: string): string {
   const hex = new BigNumber(numberString).toString(16)
   if (hex === '0') return ADDRESSES.null
   return chain === CHAIN.STARKNET ? `0x${hex}` : `0x${hex.padStart(40, '0')}`
+}
+
+async function getExcludedEthereumVolume(options: FetchOptions, dateStr: string) {
+  const excludedVolume = options.createBalances()
+  const [fromBlock, toBlock] = await Promise.all([options.getFromBlock(), options.getToBlock()])
+
+  for (const { start, swapper, poolId, token0, token1 } of EXCLUDED_ETHEREUM_SWAPS) {
+    if (dateStr < start) continue
+    // Core logs a swap without topics: swapper (20 bytes) | poolId (32) | token0 delta (16) | token1 delta (16) | state (32)
+    const swaps = await queryClickhouse<{ data: string }>(`
+      SELECT data FROM evm_indexer.logs
+      PREWHERE chain = 1 AND short_address = '${CORE.slice(0, 10)}' AND short_topic0 = ''
+        AND address = '${CORE}' AND topic0 = ''
+        AND block_number >= ${fromBlock} AND block_number <= ${toBlock}
+      WHERE startsWith(data, '${swapper}${poolId.slice(2)}')
+    `)
+    swaps.forEach(({ data }) => {
+      const delta0 = BigInt.asIntN(128, BigInt('0x' + data.slice(106, 138)))
+      const delta1 = BigInt.asIntN(128, BigInt('0x' + data.slice(138, 170)))
+      // the API counts the token paid in, which is the positive delta
+      if (delta0 > 0n) excludedVolume.add(token0, delta0)
+      else if (delta1 > 0n) excludedVolume.add(token1, delta1)
+    })
+  }
+  return excludedVolume
 }
 
 const fetch = async (options: FetchOptions) => {
@@ -64,10 +104,10 @@ const fetch = async (options: FetchOptions) => {
     dailyVolume.add(token, t.volume)
     dailyFees.add(token, t.fees)
   })
+  if (options.chain === CHAIN.ETHEREUM) dailyVolume.subtract(await getExcludedEthereumVolume(options, dateStr))
 
+  // the protocol fee is a share of the swap fees a position collects, which `fees` already holds, so it is not added again
   responseRevenue.filter((t) => t.date.split('T')[0] === dateStr).map((t) => {
-    // add withdrawal fees to fees too
-    dailyFees.add(toAddress(t.token, options.chain), t.revenue)
     dailyRevenue.add(toAddress(t.token, options.chain), t.revenue)
     if (options.chain === CHAIN.ETHEREUM) {
       const token = toAddress(t.token, options.chain)
@@ -91,8 +131,8 @@ const fetch = async (options: FetchOptions) => {
 
 const methodology = {
   Fees: 'Swap fees paid by users per swap.',
-  Revenue: 'A partition of swap fees and withdrawal fees charged by Ekubo.',
-  SupplySideRevenue: 'Amount of fees distributed to liquidity providers.',
+  Revenue: 'Protocol fee Ekubo takes from the swap fees liquidity providers collect: 10% on the EVM chains and 20% on Starknet. On Ethereum it also includes the fee the older V2 core charges on withdrawn liquidity.',
+  SupplySideRevenue: 'Swap fees left to liquidity providers: swap fees paid by users less the protocol fee collected the same day.',
   HoldersRevenue: 'Revenue used to buy back EKUBO for the DAO: all revenue on Starknet, where the bought EKUBO goes to the Governor, and on Ethereum from 2026-05-23 the revenue in ETH, WBTC, USDC, USDT, USDe and BOLD, the tokens the buyback contract sells, with the bought EKUBO sent to the DAO proxy on Ethereum.',
   ProtocolRevenue: 'Revenue on Ethereum that is not bought back: all of it before 2026-05-23, and from then the revenue in other tokens, which the buyback contract does not sell.',
 }
@@ -101,6 +141,8 @@ const adapter: Adapter = {
   version: 1,
   fetch,
   adapter: chainConfig,
+  // revenue is booked on the day LPs collect, which can be more than that day's swap fees, so supply side can be negative on a day
+  allowNegativeValue: true,
   methodology,
 }
 

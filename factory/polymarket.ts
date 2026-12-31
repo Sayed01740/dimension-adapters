@@ -55,6 +55,9 @@ const dexsConfigs: Record<string, { builder: string; start: string; builderCode:
   // Rambo (https://rambo.markets): builder name "rambo" and code as listed in https://data-api.polymarket.com/v2/builders/leaderboard
   // (verified); first attributed trade in https://clob.polymarket.com/builder/trades for this code: 2026-07-29
   "rambo": { builder: "rambo", start: "2026-07-29", builderCode: "0x35a59e49c8c64b279c7dfd19beff5642ba26b2cabaa9e1f9f3d301cfbcc90543" },
+  // PolyBot (https://polybot.trading): builder name "PolyBot" and code as listed in https://data-api.polymarket.com/v2/builders/leaderboard
+  // (verified, #38 all-time); first attributed v2 trade in https://clob.polymarket.com/builder/trades: 2026-04-28
+  "polybot": { builder: "PolyBot", start: "2026-04-28", builderCode: "0x7880aec93413f117ef14bd4e6d130875ab2c7d7d55a064fac3c2f7bd51516380" },
 };
 
 const feesConfigs: Record<string, { builderName: string; builderCode: string; start: string; revenueToHolders?: boolean; holdersRevenueRatio?: number; supplySideRevenueRatio?: number; holdersRevenueRatioAt?: (options: FetchOptions) => Promise<number> }> = {
@@ -116,6 +119,7 @@ const ctfExchangeConfigs: Record<string, CtfExchangeConfig> = {
     // https://pred-1.gitbook.io/pred-docs, https://github.com/orgs/pred-org/repositories
     chain: CHAIN.BASE, start: "2026-02-05", currency: ADDRESSES.base.USDC,
     exchanges: [
+      "0x14C384ffC84871464917BF51f2deDb7DfEaAcba3", // CTF_EXCHANGE v2 (pred.app current)
       "0x03C6c6fbdc0c719Dc878fCe24deBaBC31B2B4a27", // CTF_EXCHANGE
       "0x90B036c618196634200F0323c420C50CdBBCf07C", // NEG_RISK_CTF_EXCHANGE
       "0xd3460060A8363C24babC411a11444d5d985342EF", // CROSS_MATCHING_ADAPTER

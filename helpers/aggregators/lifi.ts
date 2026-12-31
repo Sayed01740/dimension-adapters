@@ -17,6 +17,7 @@ type IContract = {
 export interface LifiFeeCost {
   name: string;
   amount: string;
+  amountUSD?: string;
   feeSplit?: {
     integratorFee: string;
     lifiFee: string;
@@ -43,6 +44,9 @@ export interface LifiTransfer {
   };
   receiving: {
     chainId: number;
+    token?: {
+      address: string;
+    };
   };
   metadata: {
     integrator: string;
@@ -788,6 +792,8 @@ export const fetchVolumeFromLIFIAPI = async (chain: Chain, start: number, endTim
     transfers.forEach((tx) => {
       if (
         tx.status === 'DONE' &&
+        // a refunded bridge is DONE with the source chain as receiving chain: it is not a swap
+        tx.substatus !== 'REFUNDED' &&
         // enforce the requested window client-side: the API filter is by chain, but with hourly
         // runs we must drop any transfer whose timestamp falls outside [start, endTime]
         tx.sending.timestamp >= start && tx.sending.timestamp < endTime &&

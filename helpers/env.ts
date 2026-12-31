@@ -56,12 +56,18 @@ const DEFAULTS: any = {
   FUSE_RPC: 'https://explorer-node.fuse.io',
   SWELLCHAIN_ARCHIVAL_RPC: 'https://explorer.swellnetwork.io/api/eth-rpc',
   PULSECHAIN_ARCHIVAL_RPC: 'https://api.scan.pulsechain.com/api/eth-rpc',
+  // nodes with full log history: rpc.degenprotocol.io in the sdk list answers older ranges with 0 logs and no error
+  PULSE_RPC: 'https://rpc.pulsechain.com,https://369.rpc.thirdweb.com,https://rpc.pulseheartbeat.com',
   XRPL_EVM_RPC: 'https://explorer.xrplevm.org/api/eth-rpc',
-  MANTLE_ARCHIVAL_RPC: 'https://explorer.mantle.xyz/api/eth-rpc',
+  MANTLE_ARCHIVAL_RPC: 'https://rpc.mantle.xyz,https://mantle.api.pocket.network', // full log history; most public Mantle RPCs reject eth_getLogs without an address
   GATELAYER_RPC: 'https://www.gatescan.org/gatelayer/api/eth-rpc',
-  BITKUB_WHITELISTED_RPC: 'https://dataseed.bitkubchain.org,https://dataseed.bitkubchain.io,https://rpc.kubchain.io,https://www.kubscan.com/api/eth-rpc',
+  // the dataseed hosts, rpc.kubchain.io and kubscan all answer 403 to the production runner, so rpc.bitkubchain.io
+  // (5,000-block getLogs) leads
+  BITKUB_WHITELISTED_RPC: 'https://rpc.bitkubchain.io,https://dataseed.bitkubchain.org,https://dataseed.bitkubchain.io,https://rpc.kubchain.io,https://www.kubscan.com/api/eth-rpc',
   BITKUB_RPC_MAX_PARALLEL: '10',
   BITKUB_RPC_GET_LOGS_CONCURRENCY_LIMIT: '10',
+  // the SDK only knows 8822.rpc.thirdweb.com for IOTA EVM, which 429s under hourly load; the chain's own RPC is an archive node
+  IOTAEVM_RPC: 'https://json-rpc.evm.iotaledger.net',
   XDC_RPC: 'https://rpc.xdc.network,https://rpc.ankr.com/xdc', // xinfin.network endpoints 403, rpc.xdc.org stale ~2 months, xdcrpc.com load-balances onto stale/rate-limited backends
   XDC_ARCHIVAL_RPC: 'https://rpc.xdc.network', // archival + answers eth_getLogs over 5000 blocks
   // blockscout proxy first: it is the only public endpoint still serving historical state (eth_call at a past block).
@@ -76,6 +82,9 @@ const DEFAULTS: any = {
   SHIBARIUM_WHITELISTED_RPC: 'https://rpc.shibarium.shib.io,https://shibariumscan.io/api/eth-rpc',
   LUKSO_WHITELISTED_RPC: 'https://rpc.mainnet.lukso.network,https://explorer.execution.mainnet.lukso.network/api/eth-rpc',
   VECHAIN_WHITELISTED_RPC: 'https://mainnet.rpc.vechain.org,https://rpc-mainnet.vechain.energy',
+  CONFLUX_WHITELISTED_RPC: 'https://evm.confluxrpc.com,https://evmmain-global.confluxrpc.com', // drops the SDK's blockpi fallback, which prunes history and lags behind head
+  CONFLUX_RPC_MAX_PARALLEL: '5', // both hosts reject bursts over 5 requests
+  CONFLUX_RPC_GET_LOGS_CONCURRENCY_LIMIT: '2',
   DOMA_ARCHIVAL_RPC: 'https://rpc.doma.xyz',
   DOMA_RPC_GET_LOGS_CONCURRENCY_LIMIT: '2',
   WEMIX_ARCHIVAL_RPC: 'https://api.wemix.com',
@@ -94,6 +103,7 @@ const DEFAULTS: any = {
   // as the SDK default of 50 on drpc, rpc.mainnet.arc.io and blockdaemon, with 6x fewer requests (uniswap-v3 alone sent ~900 per run on arc)
   ARC_MULTICALL_CHUNK_SIZE: '300',
   ARC_ARCHIVAL_RPC: 'https://rpc.arc-scan.org,https://rpc.blockdaemon.mainnet.arc.io,https://rpc.nodeflare.app/arc/public', // public archive fallbacks; use <=100k-block log ranges
+  WORLD_MOBILE_RPC: 'https://worldmobilechain-mainnet.g.alchemy.com/public', // the sdk has no world_mobile provider; serves archive state
   ELYSIUM_RPC: 'https://rpc.elysium.kinetiq.xyz',
   ELYSIUM_RPC_CHAIN_ID: '99901',
   ELYSIUM_RPC_MAX_PARALLEL: '5',
@@ -107,13 +117,13 @@ const DEFAULTS: any = {
   RONIN_RPC: 'https://ronin.gateway.tenderly.co,https://gateway.tenderly.co/public/ronin',
   RSK_RPC: 'https://rootstock.blockscout.com/api/eth-rpc', // the rsk hosts in providers.json have no eth_getLogs, this blockscout proxy does
   GENSYN_RPC: 'https://gensyn-mainnet.explorer.alchemy.com/api/eth-rpc', // blockscout eth-rpc proxy
-  SHIDO_RPC: 'https://shidoscan.net/api/eth-rpc',
+  SHIDO_RPC: 'https://shidoscan.net/api/eth-rpc,https://evm.shidoscan.net', // second host added: shido block lookups fail intermittently in production with only the first
   BITCICHAIN_RPC: 'https://rpc.bitci.com', // chainId 1907; the sdk only knows this chain as "bitci"
   SAGA_RPC: "https://sagaevm.jsonrpc.sagarpc.io",
   SAGA_WHITELISTED_RPC: 'https://sagaevm-archive.jsonrpc.sagarpc.io',
   MERLIN_RPC_MULTICALL_V3: '0x46063722c010AF39E465d286B84936A12aFb81F0',
   CANTO_RPC: 'https://canto.gravitychain.io', // tuber.build/api/eth-rpc now 403s; chain halted 2026-08-10 (no blocks since)
-  APTOS_RPC: 'https://fullnode.mainnet.aptoslabs.com', // aptos-mainnet.pontem.network no longer resolves (2026-11)
+  APTOS_RPC: 'https://aptos-rest.publicnode.com,https://fullnode.mainnet.aptoslabs.com', // aptoslabs 429s after a few hundred requests per 5 min
   // Viction: canonical Multicall3 is deployed (since block 87169904) but missing from the SDK deployment map, so every call
   // went out as a single eth_call (rabbitswap-v3: ~5k calls per run). Drop this once the SDK map carries tomochain.
   TOMOCHAIN_RPC_MULTICALL_V3: '0xcA11bde05977b3631167028862bE2a173976CA11',

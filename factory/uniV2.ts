@@ -50,6 +50,10 @@ const gt3CustomLogic = async ({ dailyVolume, filteredPairs, fetchOptions }: any)
 }
 
 const configs: Record<string, Record<string, any>> = {
+  "blotswap-v2": {
+    // Factory: https://blot.wtf/docs/contracts, fee split: https://blot.wtf/docs/fees
+    [CHAIN.INK]: { factory: '0x3644DeFa41A60a8DC4DeE8e317138E2446A54cCd', start: '2026-02-18', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, protocolRevenueRatio: 1 / 6, holdersRevenueRatio: 0, allowReadPairs: true, noStablePairs: true },
+  },
   'gerbami-v2': {
     [CHAIN.HYPERLIQUID]: { factory: '0xdf26F34f6908d534fBFD5933167adf538Db5087B', start: '2026-11-25', allowReadPairs: true, noStablePairs: true, minUSDValue: 0, customLogic: volumeOnly },
   },
@@ -145,7 +149,8 @@ const configs: Record<string, Record<string, any>> = {
     // replaces the static.plunderswap.com/volume-history API, which returns 404
     // start: api.zilliqa.com returns null for blocks before 4,770,089 (2025-06-25 09:14 UTC), so earlier days cannot be read
     // useSyncReserves: api.zilliqa.com answers "execution reverted" to balance calls at a past block
-    [CHAIN.ZILLIQA]: { factory: '0xf42d1058f233329185A36B04B7f96105afa1adD2', start: '2025-06-26', fees: 0.0035, customLogic: grossSwapFeesOnly, useSyncReserves: true, noStablePairs: true },
+    // scanLogsByTopic off: the getLogs override below needs targets
+    [CHAIN.ZILLIQA]: { factory: '0xf42d1058f233329185A36B04B7f96105afa1adD2', start: '2025-06-26', fees: 0.0035, customLogic: grossSwapFeesOnly, useSyncReserves: true, scanLogsByTopic: false, noStablePairs: true },
   },
   "wemix.fi": {
     // factory from the wemix-fi TVL adapter (DefiLlama-Adapters registries/uniswapV2.js), deployed block 207061 (2022-10-22)
@@ -344,7 +349,8 @@ const configs: Record<string, Record<string, any>> = {
     // maxPairSize 100: 53 to 56 pools pass the $200 pooled value filter (2026-11-13), above the default cap of 42.
     // V2 pair runtime uses a 3/1000 swap invariant, verified on Anubis at block 20123775: https://browser.anubispace.org/address/0x32A4586797E3f561F41C0F47CA57eD08D64f3dC0
     // _mintFee denominator is rootK * 5 + rootKLast (1/6 of fee growth minted to feeTo). feeTo was set 2026-05-01, before this start.
-    [CHAIN.ANUBI]: { factory: '0xaf6F4e641C86A25518509BC840051A8652Af598A', start: '2026-05-07', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, protocolRevenueRatio: 1 / 6, holdersRevenueRatio: 0, maxPairSize: 100 },
+    // scanLogsByTopic off: the getLogs override below needs targets
+    [CHAIN.ANUBI]: { factory: '0xaf6F4e641C86A25518509BC840051A8652Af598A', start: '2026-05-07', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, protocolRevenueRatio: 1 / 6, holdersRevenueRatio: 0, maxPairSize: 100, scanLogsByTopic: false },
   },
   "bdex-v2": {
     // stock uniV2 fork on BOT Chain. Factory: https://dev-docs.botchain.ai/docs/DEX/contract-addresses/
@@ -402,7 +408,8 @@ const configs: Record<string, Record<string, any>> = {
     // uniV2 fork on Redbelly; replaces the rednode.elephantthink.com subgraph (host returns 502, last stored day 2026-10-18). Factory from TVL registry uniswapV2.js.
     // WRBNT and USDC.e have DefiLlama prices only from 2025-07-10, so earlier days undercount: history before 2026-10-19 comes from the subgraph, do not refill it from here.
     // reddexv2Pair._mintFee uses denominator (rootK * 3) + rootKLast instead of the usual (rootK * 5), so feeTo takes 1/4 of the 0.3% swap fee
-    [CHAIN.REDBELLY]: { factory: '0x262E06314Af8f4EEd70dbd8C7EFe2a5De686C142', start: '2025-01-12', fees: 0.003, userFeesRatio: 1, revenueRatio: 0.25, protocolRevenueRatio: 0.25, holdersRevenueRatio: 0, allowReadPairs: true },
+    // scanLogsByTopic off: the getLogs override below needs targets
+    [CHAIN.REDBELLY]: { factory: '0x262E06314Af8f4EEd70dbd8C7EFe2a5De686C142', start: '2025-01-12', fees: 0.003, userFeesRatio: 1, revenueRatio: 0.25, protocolRevenueRatio: 0.25, holdersRevenueRatio: 0, allowReadPairs: true, scanLogsByTopic: false },
   },
   "tealswap": {
     // uniV2 fork on Oasys hub-layer; the sbb.sooho.io dashboard API no longer resolves. Factory from TVL registry uniswapV2.js.
@@ -886,7 +893,8 @@ const configs: Record<string, Record<string, any>> = {
     [CHAIN.MEGAETH]: { factory: '0xC60940F182F7699522970517f6d753A560546937', start: '2026-02-05', userFeesRatio: 1, revenueRatio: 0 },
   },
   "daoaas-swap": {
-    [CHAIN.ENI]: { factory: '0x548C0E26CE90B333c07abb6d55546304D46d269d', start: '2025-06-01', userFeesRatio: 1, revenueRatio: 0.5, protocolRevenueRatio: 0.5, enforceBalanceFailureRatio: true },
+    // scanLogsByTopic off: the getLogs override below needs targets
+    [CHAIN.ENI]: { factory: '0x548C0E26CE90B333c07abb6d55546304D46d269d', start: '2025-06-01', userFeesRatio: 1, revenueRatio: 0.5, protocolRevenueRatio: 0.5, enforceBalanceFailureRatio: true, scanLogsByTopic: false },
   },
   "mute.io": {
     [CHAIN.ERA]: { factory: '0x40be1cba6c5b47cdf9da7f963b6f761f4c60627d', start: '2023-03-23', userFeesRatio: 1, revenueRatio: 0.2, protocolRevenueRatio: 0.2 },
@@ -1194,8 +1202,8 @@ const configs: Record<string, Record<string, any>> = {
     [CHAIN.STABLE]: { factory: "0x25D2d657F539F2bB16eC82773cBE5ee49ddD3c69", fees: 0.003, revenueRatio: 0, }
   },
   "zealousswap": {
-    [CHAIN.KASPLEX]: { factory: '0x98Bb580A77eE329796a79aBd05c6D2F2b3D5E1bD', start: '2025-09-26', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, swapEvent: zealousSwapEvent },
-    [CHAIN.IGRA]: { factory: '0x98Bb580A77eE329796a79aBd05c6D2F2b3D5E1bD', start: '2026-04-03', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, swapEvent: zealousSwapEvent },
+    [CHAIN.KASPLEX]: { factory: '0x98Bb580A77eE329796a79aBd05c6D2F2b3D5E1bD', start: '2025-09-26', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, swapEvent: zealousSwapEvent, noStablePairs: true },
+    [CHAIN.IGRA]: { factory: '0x98Bb580A77eE329796a79aBd05c6D2F2b3D5E1bD', start: '2026-04-03', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, swapEvent: zealousSwapEvent, noStablePairs: true },
   },
   "qie-dex": {
     [CHAIN.QIEV3]: { factory: "0x8E23128a5511223bE6c0d64106e2D4508C08398C", start: '2025-08-05', fees: 0.003, revenueRatio: 0, }
@@ -1384,6 +1392,13 @@ const configs: Record<string, Record<string, any>> = {
     [CHAIN.POLYGON]: { factory: '0xD36ABA9EC96523B0A89886C76065852ADFE2EB39', start: '2021-12-02', fees: 0.003, userFeesRatio: 1, revenueRatio: 1 / 6, protocolRevenueRatio: 1 / 6 },
     // Tron (factory TBfTeNjh7k8PbkTad8z6WS2vqh7SQZUfQ8) is not tracked: Tron RPCs only serve eth_call at the latest block, so the log helper cannot read pairs for a past window
   },
+  "mdex": {
+    // Volume only: the factory owner can change each pair's swap fee and protocol share
+    // Heco is not tracked: the chain has shut down
+    [CHAIN.BSC]: { factory: '0x3CD1C46068dAEa5Ebb0d3f55F6915B10648062B8', start: '2021-04-05', customLogic: volumeOnly },
+    // useSyncReserves: the public BitTorrent RPC is not archival, so pool balances at a past block cannot be read
+    [CHAIN.BITTORRENT]: { factory: '0x36117cc868139FA3AeD4067142C5EF3C121c6a72', useSyncReserves: true, scanLogsByTopic: true, customLogic: volumeOnly },
+  },
   "butterswap": {
     // Factory from the butterswap TVL adapter (DefiLlama-Adapters registries/uniswapV2.js). 3/1000 pair invariant; _mintFee mints
     // 1/6 of fee growth to feeTo (rootK * 5 + rootKLast): https://sourcify.dev/server/v2/contract/56/0x1Ba94C0851D96b2c0a01382Bf895B5b25361CcB2?fields=all
@@ -1420,6 +1435,15 @@ const optionsMap: Record<string, any> = {
 }
 
 const methodologyMap: Record<string, any> = {
+  "blotswap-v2": {
+    Volume: "Swap volume on BlotSwap V2 pairs on Ink.",
+    Fees: "Traders pay a 0.3% fee on every swap.",
+    UserFees: "Traders pay a 0.3% fee on every swap.",
+    Revenue: "One sixth of the 0.3% swap fee (0.05% of volume), minted as LP tokens to the BlotSwap feeTo address.",
+    ProtocolRevenue: "One sixth of the 0.3% swap fee (0.05% of volume), minted as LP tokens to the BlotSwap feeTo address.",
+    SupplySideRevenue: "Five sixths of the 0.3% swap fee (0.25% of volume), kept by liquidity providers.",
+    HoldersRevenue: "No share of the swap fee goes to BLOT holders.",
+  },
   "gerbami-v2": {
     Volume: "Swap volume on Gerbami V2 pairs on HyperEVM.",
   },
@@ -2145,6 +2169,8 @@ const deadFromMap: Record<string, string> = {
   // Meter halted at block 100768776 on 2026-09-24 after an exploit; blocks after 100731417 may not be honored
   "voltswap-v1": '2026-09-24',
   "voltswap-v2": '2026-09-24',
+  // Zilliqa shut down for good: no transactions since block 42940800 (2026-12-18 19:40 UTC), ZIL moved to Ethereum
+  "plunderswap": '2026-12-18',
 }
 
 // Fees-specific configs (same protocol name may have different config for fees vs dexs)
@@ -2479,6 +2505,8 @@ const subgraphConfigs: Record<string, SubgraphProtocolConfig> = {
     },
     factoriesName: "factories",
     totalFeesField: "totalFeesUSD",
+    // TAC chain halted at block 30689463 (2026-12-21 11:21 UTC), all RPCs down
+    deadFrom: '2026-12-21',
   },
   "cypher-v2": {
     endpoints: {
@@ -2841,6 +2869,16 @@ protocols['bitblocks-finance-v2'].adapter[CHAIN.BSC].fetch = async (options: Fet
   const revenueRatio = feeTo && feeTo.toLowerCase() !== ADDRESSES.null ? config.revenueRatio : 0
   return getUniV2LogAdapter({ ...config, revenueRatio, protocolRevenueRatio: revenueRatio })(options)
 }
+
+protocols['blotswap-v2'].breakdownMethodology = {
+  Fees: { 'Token Swap Fees': methodologyMap['blotswap-v2'].Fees },
+  UserFees: { 'Trading fees': methodologyMap['blotswap-v2'].UserFees },
+  Revenue: { 'Protocol fees': methodologyMap['blotswap-v2'].Revenue },
+  ProtocolRevenue: { 'Protocol fees': methodologyMap['blotswap-v2'].ProtocolRevenue },
+  SupplySideRevenue: { 'LP fees': methodologyMap['blotswap-v2'].SupplySideRevenue },
+  HoldersRevenue: { 'Tokenholder fees': methodologyMap['blotswap-v2'].HoldersRevenue },
+}
+protocols['blotswap-v2'].skipBreakdownValidation = false
 
 export const { protocolList, getAdapter } = createFactoryExports(protocols)
 export const fees = createFactoryExports(feesProtocols)

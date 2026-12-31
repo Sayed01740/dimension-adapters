@@ -1,6 +1,3 @@
-// Changes to this adapter's revenue methodology require further approval before merging:
-// a Trueo market depends on this data.
-
 import { CHAIN } from "../helpers/chains";
 import { FetchOptions, FetchV2, SimpleAdapter } from "../adapters/types";
 import { addOneToken } from "../helpers/prices";
@@ -9,7 +6,7 @@ import { httpPost } from "../utils/fetchURL";
 import { DUNE_DEX_BLACKLIST_TABLE, getDexTokensBlacklisted } from "../helpers/lists";
 import { METRIC } from "../helpers/metrics";
 import {
-  defaultV3SwapEvent, getEstablishedTokens, getUniBurnRevenue, getUniV3LogAdapter, uniBurnBreakdownMethodology, uniBurnMethodology, washDayStart, WASH_DUST_USD,
+  getEstablishedTokens, getPoolsFromSwapLogs, getUniBurnRevenue, getUniV3LogAdapter, uniBurnBreakdownMethodology, uniBurnMethodology, washDayStart, WASH_DUST_USD,
   WASH_MIN_TRADES, WASH_MIN_USD, WASH_TRADES_PER_EOA, WASH_USD_MIN_TRADES_PER_EOA, WASH_USD_PER_EOA,
 } from "../helpers/uniswap";
 
@@ -52,7 +49,7 @@ function buildQuery(blockchains: string[], options: FetchOptions): string {
     GROUP BY d.blockchain, d.project_contract_address, t.token`;
 }
 
-// Same wash test the v4 adapter runs (see there). v3 is barely exposed - 0.4% of
+// Tests A and B of the v4 adapter's wash filter (see there). v3 is barely exposed - 0.4% of
 // volume vs 19.1% - but it's one extra Dune query and stops the scam factories
 // migrating here once v4 is filtered. Measured over the whole UTC day.
 async function fetchWashPools(blockchains: string[], options: FetchOptions): Promise<Record<string, Set<string>>> {
@@ -225,19 +222,6 @@ const factoryConfig: Record<string, string> ={
   [CHAIN.XDC]: "0xcb2436774C3e191c85056d248EF4260ce5f27A9D",
   // https://docs.uniswap.org/contracts/v3/reference/deployments/zora-deployments
   [CHAIN.ZORA]: "0x7145F8aeef1f6510E92164038E1B6F8cB2c42Cbb",
-}
-
-async function getPoolsFromSwapLogs(options: FetchOptions, factory: string): Promise<string[]> {
-  const swapLogs = await options.getLogs({ noTarget: true, eventAbi: defaultV3SwapEvent, onlyArgs: false })
-  const emitters = [...new Set<string>(swapLogs.map((log: any) => log.address.toLowerCase()))]
-  const [token0s, token1s, fees] = await Promise.all(
-    ['address:token0', 'address:token1', 'function fee() view returns (uint24)'].map(abi => options.api.multiCall({ abi, calls: emitters, permitFailure: true }))
-  )
-  const candidates = emitters
-    .map((pool, i) => ({ pool, params: [token0s[i], token1s[i], fees[i]] }))
-    .filter(({ params }) => params.every(param => param != null))
-  const registered = await options.api.multiCall({ target: factory, abi: 'function getPool(address,address,uint24) view returns (address)', calls: candidates.map(({ params }) => ({ params })) })
-  return candidates.filter(({ pool }, i) => registered[i]?.toLowerCase() === pool).map(({ pool }) => pool)
 }
 
 async function fetchFromLogs(options: FetchOptions) {
